@@ -46,7 +46,7 @@ Because every string (length = pitch) and bumper (radius = pitch) is **automatic
    - **5 Handcrafted Presets** (`Cyberpunk Rain`, `Orbital Clockwork`, `Zen Bamboo`, `Neon Pinball`, `Quantum Cascade`) + **🎲 Inspire Me** procedural machine generator.
    - **Bullet Time (`Hold Space`)**: instantly warps physics time to `0.25x` slow motion.
    - **Clean Stage Mode (`H`)**: hides all HUD panels for full-screen projector demos.
-   - **1-Click `.webm` Audio Recording**, **HD PNG Snapshot**, **Serverless Base64URL Scene Sharing**, **Local Creations Gallery (`Node.js` REST API)**, and **Live EN / 中文 Language Switch**.
+   - **1-Click `.webm` Audio Recording & Standard MIDI (`.mid`) Export** (Format 1 multi-track SMF with GM channels & programs, zero dependencies), **HD PNG Snapshot**, **Serverless Base64URL Scene Sharing**, **Local Creations Gallery (`Node.js` REST API)**, and **Live EN / 中文 Language Switch**.
 
 ---
 
@@ -64,7 +64,7 @@ Open **http://127.0.0.1:3456** in your browser (opens in **English by default**;
 Run the automated test suite:
 
 ```bash
-node --test --test-reporter=spec tests/engine.test.mjs
+node --test --test-reporter=spec tests/*.test.mjs
 ```
 
 ---

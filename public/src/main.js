@@ -11,6 +11,7 @@ import { Renderer } from './renderer.js';
 import { PRESET_LIST, buildPreset, generateProceduralScene } from './presets.js';
 import { serializeScene, encodeSceneToHash, decodeSceneFromHash } from './serializer.js';
 import { detectInitialLang, getDict } from './i18n.js';
+import { createMidiRecorder, buildMidiSong, writeSmf } from './midi.js';
 
 const PORTAL_COLORS = ['#22d3ee', '#a855f7', '#f43f5e', '#34d399', '#fbbf24'];
 
@@ -40,6 +41,7 @@ const valVolume = document.getElementById('valVolume');
 const btnMute = document.getElementById('btnMute');
 const btnPlayPause = document.getElementById('btnPlayPause');
 const btnRecord = document.getElementById('btnRecord');
+const btnMidi = document.getElementById('btnMidi');
 const btnSnapshot = document.getElementById('btnSnapshot');
 const btnShare = document.getElementById('btnShare');
 const btnStageMode = document.getElementById('btnStageMode');
@@ -64,6 +66,8 @@ const galleryList = document.getElementById('galleryList');
 const world = new PhysicsWorld(window.innerWidth, window.innerHeight);
 const audio = new AudioEngine();
 const renderer = new Renderer(canvas);
+const midiRecorder = createMidiRecorder();
+const nowMs = () => performance.now();
 
 let currentLang = detectInitialLang();
 let isPlaying = true;
@@ -228,6 +232,7 @@ function applyLanguage(lang, announce = false) {
 
   btnMute.textContent = audio.muted ? d.btnMuteOff : d.btnMuteOn;
   btnRecord.textContent = audio.isRecording ? d.btnRecordStop : d.btnRecord;
+  btnMidi.textContent = midiRecorder.isCapturing() ? d.btnMidiStop : d.btnMidi;
 
   renderDynamicLists();
   hintText.textContent = d.hints[currentTool] || '';
@@ -410,6 +415,18 @@ function initUI() {
     }
   });
 
+  // Capture & Export Standard MIDI (.mid)
+  btnMidi.addEventListener('click', () => {
+    if (!midiRecorder.isCapturing()) {
+      midiRecorder.start(world.settings.bpm, nowMs());
+      btnMidi.classList.add('recording');
+      btnMidi.textContent = dict().btnMidiStop;
+      showToast(dict().toasts.midiStarted);
+    } else {
+      finishMidiCapture();
+    }
+  });
+
   // PNG Snapshot
   btnSnapshot.addEventListener('click', () => {
     const link = document.createElement('a');
@@ -450,6 +467,34 @@ function initUI() {
     if (e.target === galleryModal) galleryModal.classList.add('hidden');
   });
   savePresetForm.addEventListener('submit', handleSavePreset);
+}
+
+function finishMidiCapture({ autoStopped = false } = {}) {
+  const { records, captureTempo } = midiRecorder.stop();
+  btnMidi.classList.remove('recording');
+  btnMidi.textContent = dict().btnMidi;
+
+  if (!records.length) {
+    showToast(dict().toasts.midiEmpty);
+    return;
+  }
+
+  try {
+    const { song, noteCount } = buildMidiSong(records, captureTempo);
+    const bytes = writeSmf(song);
+    const blob = new Blob([bytes], { type: 'audio/midi' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `gravity-synth-${Date.now()}.mid`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+    const savedMsg = dict().toasts.midiSaved(noteCount);
+    showToast(autoStopped ? `${dict().toasts.midiLimitReached} · ${savedMsg}` : savedMsg);
+  } catch {
+    showToast(dict().toasts.midiFailed);
+  }
 }
 
 function togglePlayPause() {
@@ -770,8 +815,12 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
-// Wire note trigger callback -> Web Audio + floating pitch tags
+// Wire note trigger callback -> MIDI Recorder + Web Audio + floating pitch tags
 world.onTriggerNote = (ev) => {
+  let autoStopped = false;
+  if (midiRecorder.isCapturing()) {
+    autoStopped = midiRecorder.record(ev, nowMs()).autoStopped;
+  }
   if (audioUnlocked) {
     audio.triggerNote(ev);
   }
@@ -783,6 +832,9 @@ world.onTriggerNote = (ev) => {
       color: ev.color,
       alpha: 0.95,
     });
+  }
+  if (autoStopped) {
+    finishMidiCapture({ autoStopped: true });
   }
 };
 

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "engine-tests-on-save",
+      "description": "保存 public/src/*.js 后运行引擎测试，失败时把输出交给 agent 修复",
+      "trigger": "PostFileSave",
+      "matcher": "public/src/[^/]+\\.js$",
+      "action": {
+        "type": "command",
+        "command": "node --test --test-reporter=spec tests/engine.test.mjs 1>&2 && echo 'engine tests passed' || { echo '[engine-tests-on-save] tests/engine.test.mjs 失败：请根据上面的失败用例修复 public/src 中的代码后再继续。' >&2; exit 1; }"
+      },
+      "timeout": 120
+    }
+  ]
+}
